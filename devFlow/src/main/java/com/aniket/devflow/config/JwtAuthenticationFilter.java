@@ -24,7 +24,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public JwtAuthenticationFilter(JwtService jwtService) {
         this.jwtService = jwtService;
     }
-
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return request.getServletPath().startsWith("/actuator/");
+    }
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -34,9 +37,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
         String authHeader = request.getHeader("Authorization");
-
-        System.out.println("JWT FILTER -> " + request.getMethod() + " " + path);
-        System.out.println("JWT AUTH HEADER PRESENT -> " + (authHeader != null));
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             System.out.println("JWT FILTER -> No Bearer token");
