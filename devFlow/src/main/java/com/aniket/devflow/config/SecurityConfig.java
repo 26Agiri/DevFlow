@@ -1,13 +1,13 @@
 
 package com.aniket.devflow.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
@@ -18,8 +18,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
-     private final String monitoringToken;
-
+    private final String monitoringToken;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
@@ -41,7 +40,10 @@ public class SecurityConfig {
         return registration;
     }
 
-    // 1. Actuator security
+    // ==========================================
+    // 1. ACTUATOR SECURITY - GRAFANA MONITORING
+    // ==========================================
+
     @Bean
     @Order(1)
     public SecurityFilterChain actuatorSecurityFilterChain(
@@ -70,19 +72,18 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
-                        // Health endpoint is publicly accessible
                         .requestMatchers(
                                 EndpointRequest.to("health")
                         ).permitAll()
 
-                        // Other Actuator endpoints require JWT
-                        .anyRequest().authenticated()
+                        .requestMatchers(
+                                EndpointRequest.to("prometheus")
+                        ).hasRole("MONITORING")
+
+                        .anyRequest().denyAll()
                 )
 
-                .addFilterBefore(
-                        jwtAuthenticationFilter,
-                        UsernamePasswordAuthenticationFilter.class
-                )
+                // Only monitoring token filter here
                 .addFilterBefore(
                         new MonitoringTokenFilter(monitoringToken),
                         UsernamePasswordAuthenticationFilter.class
@@ -91,7 +92,10 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // 2. Normal application security
+    // ==========================================
+    // 2. NORMAL DEVFLOW APPLICATION SECURITY
+    // ==========================================
+
     @Bean
     @Order(2)
     public SecurityFilterChain applicationSecurityFilterChain(
@@ -119,13 +123,21 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
+                        // Public APIs
                         .requestMatchers(
                                 "/api/users",
                                 "/api/auth/login",
                                 "/api/auth/register"
                         ).permitAll()
 
+                        // All other APIs require JWT authentication
                         .anyRequest().authenticated()
+                )
+
+                // IMPORTANT: Restore JWT authentication here
+                .addFilterBefore(
+                        jwtAuthenticationFilter,
+                        UsernamePasswordAuthenticationFilter.class
                 );
 
         return http.build();
